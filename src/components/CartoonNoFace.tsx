@@ -66,7 +66,7 @@ export default function CartoonNoFace({ x, y, trigger, text }: Props) {
     transform: [{ scale: scale.value }],
   }));
   const headStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: shiftX.value }, { rotate: \`${rot.value}deg\` }],
+    transform: [{ translateX: shiftX.value }, { rotate: `${rot.value}deg` }],
   }));
 
   return (

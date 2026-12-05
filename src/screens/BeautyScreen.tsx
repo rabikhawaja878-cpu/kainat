@@ -48,7 +48,7 @@ function Sparkle({ left, top, size, delay }: { left: string; top: string; size: 
   }, []);
   const style = useAnimatedStyle(() => ({
     opacity: v.value,
-    transform: [{ scale: 0.4 + v.value * 0.9 }, { rotate: \`${v.value * 45}deg\` }],
+    transform: [{ scale: 0.4 + v.value * 0.9 }, { rotate: `${v.value * 45}deg` }],
   }));
   return (
     <Animated.View

@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK Only
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -59,37 +59,13 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
 
-      - name: Resolve release tag
-        id: tag
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="manual-$(date -u +%Y%m%d)-${{ github.run_number }}"
-          else
-            TAG="${{ github.ref_name }}"
-          fi
-          echo "name=$TAG" >> "$GITHUB_OUTPUT"
-          echo "Release tag: $TAG"
-
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk "Kainat-${{ steps.tag.outputs.name }}.apk"
+        run: cp android/app/build/outputs/apk/release/app-release.apk "Kainat-${{ github.run_number }}.apk"
 
-      - name: Keep a copy as workflow artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Kainat-apk
-          path: Kainat-${{ steps.tag.outputs.name }}.apk
-
-      - name: Create tag (manual runs only)
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag "${{ steps.tag.outputs.name }}"
-          git push origin "${{ steps.tag.outputs.name }}"
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.tag.outputs.name }}
-          files: Kainat-${{ steps.tag.outputs.name }}.apk
-          generate_release_notes: true
+          name: Kainat-APK
+          path: Kainat-${{ github.run_number }}.apk
+          if-no-files-found: error
+          retention-days: 14

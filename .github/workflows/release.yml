@@ -1,0 +1,95 @@
+name: Build APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Detect media (gallery, beauty pictures, sound)
+        run: node scripts/generate-media.js
+
+      - name: Show icon folder
+        run: ls -la assets/icon || true
+
+      - name: Bump versionCode
+        run: |
+          node -e "const fs=require('fs');const f='app.json';const j=JSON.parse(fs.readFileSync(f,'utf8'));j.expo.android=j.expo.android||{};j.expo.android.versionCode=${{ github.run_number }};fs.writeFileSync(f,JSON.stringify(j,null,2));console.log('versionCode =',j.expo.android.versionCode);"
+
+      - name: Prebuild Android project
+        env:
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Give Gradle more memory
+        run: echo "org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m" >> android/gradle.properties
+
+      - name: Build release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Resolve release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="manual-$(date -u +%Y%m%d)-${{ github.run_number }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          echo "name=$TAG" >> "${{ github.output }}"
+          echo "Release tag: $TAG"
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk "Kainat-${{ steps.tag.outputs.name }}.apk"
+
+      - name: Keep a copy as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kainat-apk
+          path: Kainat-${{ steps.tag.outputs.name }}.apk
+
+      - name: Create tag (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag "${{ steps.tag.outputs.name }}"
+          git push origin "${{ steps.tag.outputs.name }}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          files: Kainat-${{ steps.tag.outputs.name }}.apk
+          generate_release_notes: true

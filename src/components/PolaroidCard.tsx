@@ -36,7 +36,7 @@ export default function PolaroidCard({ source, caption, width, index, delay = 0,
 
   return (
     <Animated.View entering={BounceIn.delay(delay).duration(700)} style={{ width }}>
-      <View style={{ transform: [{ rotate: \`${rotation}deg\` }] }}>
+      <View style={{ transform: [{ rotate: `${rotation}deg` }] }}>
         <Pressable onPress={onPress} disabled={!onPress}>
           <View style={[styles.frame, { width }]}>
             <View style={[styles.photo, { width: inner, height: inner }]}>

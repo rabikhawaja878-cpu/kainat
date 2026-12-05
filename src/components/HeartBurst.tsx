@@ -26,7 +26,7 @@ function Heart({ spec, p }: { spec: Spec; p: SharedValue<number> }) {
         { translateX: Math.cos(spec.angle) * spec.distance * e },
         { translateY: Math.sin(spec.angle) * spec.distance * e - 24 * t },
         { scale: interpolate(t, [0, 0.25, 1], [0.2, 1.15, 0.8]) },
-        { rotate: \`${spec.rot * t}deg\` },
+        { rotate: `${spec.rot * t}deg` },
       ],
     };
   });

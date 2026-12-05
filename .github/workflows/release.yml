@@ -67,7 +67,7 @@ jobs:
           else
             TAG="${{ github.ref_name }}"
           fi
-          echo "name=$TAG" >> "${{ github.output }}"
+          echo "name=$TAG" >> "$GITHUB_OUTPUT"
           echo "Release tag: $TAG"
 
       - name: Rename APK

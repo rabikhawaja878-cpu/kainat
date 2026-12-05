@@ -153,7 +153,7 @@ export default function BeautyPhotoCard({ variant, source, width, state, shakeTr
 
   const cardStyle = useAnimatedStyle(() => ({
     opacity: baseOpacity.value,
-    transform: [{ translateX: shakeX.value }, { rotate: \`${shakeRot.value}deg\` }, { scale: baseScale.value }],
+    transform: [{ translateX: shakeX.value }, { rotate: `${shakeRot.value}deg` }, { scale: baseScale.value }],
   }));
   const imageStyle = useAnimatedStyle(() => ({ transform: [{ scale: imgScale.value }] }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));

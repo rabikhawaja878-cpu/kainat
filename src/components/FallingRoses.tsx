@@ -80,7 +80,7 @@ function FallingRose({ spec }: { spec: Spec }) {
       transform: [
         { translateY: interpolate(t, [0, 1], [-spec.size - 80, spec.targetY]) },
         { translateX: Math.sin(t * Math.PI * spec.cycles) * spec.sway * (1 - t) },
-        { rotate: \`${(1 - t) * spec.spin + spec.finalRot}deg\` },
+        { rotate: `${(1 - t) * spec.spin + spec.finalRot}deg` },
       ],
     };
   });

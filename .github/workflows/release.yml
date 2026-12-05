@@ -22,7 +22,10 @@ jobs:
       - name: Cache Node dependencies
         uses: actions/cache@v4
         with:
-          path: node_modules
+          path: |
+            node_modules
+            ~/.npm
+            ~/.expo
           key: ${{ runner.os }}-node20-${{ hashFiles('package.json') }}
           restore-keys: |
             ${{ runner.os }}-node20-

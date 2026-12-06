@@ -13,6 +13,7 @@ export type RootStackParamList = {
   Unlocked: undefined;
   Gallery: undefined;
   Letter: undefined;
+  SongIntro: undefined;
   SongLyrics: undefined;
   Closing: undefined;
 };

@@ -18,23 +18,48 @@ const lines: SongLine[] = [
 ];
 
 export const songConfig = {
+  // screen shown after the letter, BEFORE the song starts
+  // (the song and the lyrics start when she presses the button)
+  intro: {
+    text: 'This is for you, my haseen girl 💖',
+    subtitle: 'Turn up the volume 🎶', // write '' to hide it
+    button: 'Next',
+  },
+
   lines,
+
+  // glow text timing
   fadeInMs: 700,
   holdMs: 2400,
   fadeOutMs: 700,
+
+  // used only for lines that have no startMs:
+  // line i starts at introDelayMs + i * (fadeInMs + holdMs + fadeOutMs)
   introDelayMs: 800,
+
+  // wait after the last line has faded out, then go to the Closing screen
   afterLastLineMs: 1500,
+
+  // song volume (0 to 1) and fade time
   songVolume: 0.9,
   songFadeMs: 1000,
+
+  // true = the song keeps playing on the Closing screen until it ends
   continueOnClosing: true,
+
+  // little speaker button (top right)
   showMuteButton: true,
+
+  // number of floating glow particles
   particlesCount: 36,
+
+  // background (images are shown ONLY during this step)
   background: {
-    overlayOpacity: 0.55,
-    glowOpacityWithImage: 0.35,
-    kenBurns: true,
-    slideMs: 6000,
-    crossfadeMs: 1200,
+    overlayOpacity: 0.55, // dark layer above the photos so the text stays readable
+    glowOpacityWithImage: 0.35, // purple/pink glow strength when a photo is shown
+    kenBurns: true, // slow zoom on the photo
+    slideMs: 6000, // time per photo (only when there are several)
+    crossfadeMs: 1200, // fade time between photos
   },
 };
 

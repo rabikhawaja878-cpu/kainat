@@ -20,25 +20,50 @@ import PasskeyScreen from './src/screens/PasskeyScreen';
 import UnlockedScreen from './src/screens/UnlockedScreen';
 import GalleryScreen from './src/screens/GalleryScreen';
 import LetterScreen from './src/screens/LetterScreen';
+import SongIntroScreen from './src/screens/SongIntroScreen';
 import SongLyricsScreen from './src/screens/SongLyricsScreen';
 import ClosingScreen from './src/screens/ClosingScreen';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
 const Stack = createNativeStackNavigator<RootStackParamList>();
-const navTheme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: '#FFEFE2' } };
+
+const navTheme = {
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, background: '#FFEFE2' },
+};
 
 export default function App() {
-  const [fontsLoaded, fontError] = useFonts({ DancingScript_700Bold, Caveat_400Regular, Caveat_700Bold });
+  const [fontsLoaded, fontError] = useFonts({
+    DancingScript_700Bold,
+    Caveat_400Regular,
+    Caveat_700Bold,
+  });
+
   useEffect(() => {
-    if (fontsLoaded || fontError) SplashScreen.hideAsync().catch(() => {});
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
   }, [fontsLoaded, fontError]);
-  if (!fontsLoaded && !fontError) return null;
+
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <StatusBar style="dark" />
         <NavigationContainer theme={navTheme}>
-          <Stack.Navigator initialRouteName="Welcome" screenOptions={{ headerShown: false, animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: '#FFEFE2' } }}>
+          <Stack.Navigator
+            initialRouteName="Welcome"
+            screenOptions={{
+              headerShown: false,
+              animation: 'fade',
+              gestureEnabled: false,
+              contentStyle: { backgroundColor: '#FFEFE2' },
+            }}
+          >
             <Stack.Screen name="Welcome" component={WelcomeScreen} />
             <Stack.Screen name="Beauty" component={BeautyScreen} />
             <Stack.Screen name="DoYouLove" component={DoYouLoveMeScreen} />
@@ -49,7 +74,12 @@ export default function App() {
             <Stack.Screen name="Unlocked" component={UnlockedScreen} />
             <Stack.Screen name="Gallery" component={GalleryScreen} />
             <Stack.Screen name="Letter" component={LetterScreen} />
-            <Stack.Screen name="SongLyrics" component={SongLyricsScreen} options={{ animation: 'fade', contentStyle: { backgroundColor: '#000000' } }} />
+            <Stack.Screen name="SongIntro" component={SongIntroScreen} />
+            <Stack.Screen
+              name="SongLyrics"
+              component={SongLyricsScreen}
+              options={{ animation: 'fade', contentStyle: { backgroundColor: '#000000' } }}
+            />
             <Stack.Screen name="Closing" component={ClosingScreen} />
           </Stack.Navigator>
         </NavigationContainer>

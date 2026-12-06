@@ -3,19 +3,38 @@
 
 export type SongLine = { text: string; startMs?: number; endMs?: number };
 
-// Sample lines (original Roman Urdu). Replace them with your own text.
-// startMs = when the line starts to appear (match it to your song).
-// endMs   = optional. If missing, the line stays until
-//           startMs + fadeInMs + holdMs + fadeOutMs,
-//           but never longer than the next line's startMs.
-// Tip: keep at least 3-4 seconds between two lines.
-const lines: SongLine[] = [
-  { text: 'Tum ho to har raat roshan hai', startMs: 1000 },
-  { text: 'Teri muskurahat meri subah hai', startMs: 5000 },
-  { text: 'Har dhadkan mein tera naam hai', startMs: 9000 },
-  { text: 'Tere saath ghar jaisa lagta hai', startMs: 13000 },
-  { text: 'Main hamesha tera hoon', startMs: 17000 },
+// ---------------------------------------------------------------
+// YOUR LYRICS
+// ---------------------------------------------------------------
+// text       = the line that is shown
+// seconds    = how long this line is sung (its length)
+// gapBeforeSec (optional) = silence / music-only time BEFORE this line.
+//              Leave it out when the lines follow each other directly.
+const lyrics: { text: string; seconds: number; gapBeforeSec?: number }[] = [
+  { text: 'TU haseen Tara nam haseen ha', seconds: 2.8 },
+  { text: 'Tare ishq da jam haseen ha', seconds: 2.5 },
+  { text: 'eah ba matlabi zindagi', seconds: 2.7 },
+  { text: 'jadu de tary nam haseen ha', seconds: 3.6 },
 ];
+
+// When does the FIRST line start in the song? (milliseconds)
+// Example: the first word is sung at 0:12 -> 12000
+const FIRST_LINE_START_MS = 1000;
+
+// Builds startMs / endMs for every line from the lengths above.
+function buildLines() {
+  let cursor = FIRST_LINE_START_MS;
+  return lyrics.map((l) => {
+    cursor += Math.round((l.gapBeforeSec ?? 0) * 1000);
+    const startMs = cursor;
+    const endMs = startMs + Math.round(l.seconds * 1000);
+    cursor = endMs;
+    const line: SongLine = { text: l.text, startMs, endMs };
+    return line;
+  });
+}
+
+const lines: SongLine[] = buildLines();
 
 export const songConfig = {
   // screen shown after the letter, BEFORE the song starts
@@ -28,17 +47,18 @@ export const songConfig = {
 
   lines,
 
-  // glow text timing
-  fadeInMs: 700,
-  holdMs: 2400,
-  fadeOutMs: 700,
+  // glow text animation: blur -> sharp (fadeIn), soft pulse, dissolve (fadeOut)
+  // Short lines (2.5 s) keep a hold time of about 1.3 s with these values.
+  fadeInMs: 600,
+  holdMs: 1600, // used only for a line that has no endMs
+  fadeOutMs: 600,
 
   // used only for lines that have no startMs:
   // line i starts at introDelayMs + i * (fadeInMs + holdMs + fadeOutMs)
   introDelayMs: 800,
 
   // wait after the last line has faded out, then go to the Closing screen
-  afterLastLineMs: 1500,
+  afterLastLineMs: 3000,
 
   // song volume (0 to 1) and fade time
   songVolume: 0.9,

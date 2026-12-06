@@ -3,9 +3,10 @@ import type { ImageSourcePropType } from 'react-native';
 import type { GalleryPhoto } from '../types';
 
 export const galleryPhotos: GalleryPhoto[] = [];
-
 export const beautyLeft: ImageSourcePropType | null = null;
 export const beautyRight: ImageSourcePropType | null = null;
 export const noSound: number | null = null;
 export const songMusic: number | null = null;
 export const songBackgrounds: ImageSourcePropType[] = [];
+export const songIntroCharacters: Record<string, ImageSourcePropType> = {};
+export const bgmMusic: number | null = null;

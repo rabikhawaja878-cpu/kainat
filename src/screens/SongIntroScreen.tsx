@@ -10,10 +10,11 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { StatusBar } from 'expo-status-bar';
 import GradientBackground from '../components/GradientBackground';
 import PrimaryButton from '../components/PrimaryButton';
 import RoseSvg from '../components/RoseSvg';
-import { songConfig } from '../songConfig';
+import { extraConfig } from '../extraConfig';
 import { colors, fonts } from '../theme';
 import type { RootStackParamList } from '../types';
 
@@ -41,12 +42,13 @@ export default function SongIntroScreen({ navigation }: Props) {
   const goNext = () => {
     if (leaving.current) return;
     leaving.current = true;
-    // the song and the lyrics start when the next screen opens
-    navigation.replace('SongLyrics');
+    // the video starts when the next screen opens
+    navigation.replace('Video');
   };
 
   return (
     <GradientBackground>
+      <StatusBar style="dark" />
       <View style={styles.center}>
         <Animated.View entering={FadeIn.duration(900)}>
           <Animated.View style={floatStyle}>
@@ -58,17 +60,17 @@ export default function SongIntroScreen({ navigation }: Props) {
           entering={FadeIn.delay(300).duration(900)}
           style={[styles.title, { fontSize: titleSize, lineHeight: titleSize * 1.3 }]}
         >
-          {songConfig.intro.text}
+          {extraConfig.intro.text}
         </Animated.Text>
 
-        {songConfig.intro.subtitle ? (
+        {extraConfig.intro.subtitle ? (
           <Animated.Text entering={FadeIn.delay(800).duration(900)} style={styles.subtitle}>
-            {songConfig.intro.subtitle}
+            {extraConfig.intro.subtitle}
           </Animated.Text>
         ) : null}
 
         <Animated.View entering={FadeIn.delay(1300).duration(900)} style={styles.btnWrap}>
-          <PrimaryButton label={songConfig.intro.button} onPress={goNext} />
+          <PrimaryButton label={extraConfig.intro.button} onPress={goNext} />
         </Animated.View>
       </View>
     </GradientBackground>

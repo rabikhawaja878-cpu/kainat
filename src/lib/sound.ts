@@ -1,29 +1,41 @@
 import { Audio } from 'expo-av';
 import { noSound } from '../generated/media';
 
-// Used ONLY by DoYouLoveMeScreen. Everything is wrapped in try/catch: no sound = silence, never a crash.
+// The "No" sound, used by the screens with a "No" button (Are you angry with me? / Do you love me?).
+// Several screens may use it one after another, so it counts its users:
+// the sound is unloaded only when the last user is gone.
+// Everything is wrapped in try/catch: no sound = silence, never a crash.
 let sound: Audio.Sound | null = null;
-let token = 0;
+let loading: Promise<void> | null = null;
+let users = 0;
 
-export async function initNoSound(): Promise<void> {
-  const myToken = ++token;
-  try {
-    await Audio.setAudioModeAsync({
-      playsInSilentModeIOS: true,
-      staysActiveInBackground: false,
-      shouldDuckAndroid: true,
-    });
-    if (noSound == null || sound) return;
-    const { sound: created } = await Audio.Sound.createAsync(noSound as number, { shouldPlay: false });
-    if (myToken !== token) {
-      // unload was called while we were loading
-      await created.unloadAsync().catch(() => {});
-      return;
+export function initNoSound(): Promise<void> {
+  users += 1;
+  if (sound) return Promise.resolve();
+  if (loading) return loading;
+
+  loading = (async () => {
+    try {
+      await Audio.setAudioModeAsync({
+        playsInSilentModeIOS: true,
+        staysActiveInBackground: false,
+        shouldDuckAndroid: true,
+      });
+      if (noSound == null) return;
+      const { sound: created } = await Audio.Sound.createAsync(noSound as number, { shouldPlay: false });
+      if (users <= 0) {
+        // every screen left while the sound was loading
+        await created.unloadAsync().catch(() => {});
+        return;
+      }
+      sound = created;
+    } catch (e) {
+      sound = null;
+    } finally {
+      loading = null;
     }
-    sound = created;
-  } catch (e) {
-    sound = null;
-  }
+  })();
+  return loading;
 }
 
 export async function playNoSound(): Promise<void> {
@@ -37,13 +49,13 @@ export async function playNoSound(): Promise<void> {
 }
 
 export async function unloadNoSound(): Promise<void> {
-  token++;
+  users = Math.max(0, users - 1);
+  if (users > 0) return;
   try {
-    if (sound) {
-      await sound.unloadAsync();
-    }
+    const s = sound;
+    sound = null;
+    if (s) await s.unloadAsync();
   } catch (e) {
     // ignore
   }
-  sound = null;
 }

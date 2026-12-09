@@ -17,7 +17,9 @@ import GradientBackground from '../components/GradientBackground';
 import PrimaryButton from '../components/PrimaryButton';
 import BeautyPhotoCard from '../components/BeautyPhotoCard';
 import HeartBurst from '../components/HeartBurst';
+import GiftBox from '../components/GiftBox';
 import { config } from '../config';
+import { extraConfig } from '../extraConfig';
 import { beautyLeft, beautyRight } from '../generated/media';
 import { colors, fonts } from '../theme';
 import type { RootStackParamList } from '../types';
@@ -88,6 +90,7 @@ function SparkleMessage({ text, screenWidth }: { text: string; screenWidth: numb
 export default function BeautyScreen({ navigation }: Props) {
   const { width } = useWindowDimensions();
   const cardW = Math.min((width - 40 - 16) / 2, 220);
+  const giftSize = Math.round(Math.min((width * extraConfig.gift.widthPercent) / 100, extraConfig.gift.maxSize));
 
   const [selected, setSelected] = useState<Side | null>(null);
   const [shakeL, setShakeL] = useState(0);
@@ -95,6 +98,7 @@ export default function BeautyScreen({ navigation }: Props) {
   const [burst, setBurst] = useState(0);
   const [showContinue, setShowContinue] = useState(false);
 
+  const scrollRef = useRef<ScrollView>(null);
   const firstTap = useRef(true);
   const leaving = useRef(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -111,7 +115,7 @@ export default function BeautyScreen({ navigation }: Props) {
     leaving.current = true;
     timers.current.forEach(clearTimeout);
     timers.current = [];
-    navigation.replace('DoYouLove');
+    navigation.replace('Angry');
   }, [navigation]);
 
   const onPick = (side: Side) => {
@@ -124,6 +128,8 @@ export default function BeautyScreen({ navigation }: Props) {
     setSelected(side);
     setBurst(1);
     timers.current.push(setTimeout(() => setShowContinue(true), 900));
+    // on small phones the gift and the button may be below the screen: scroll down to them
+    timers.current.push(setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 1000));
     if (config.beauty.autoAdvanceMs > 0) {
       timers.current.push(setTimeout(goNext, config.beauty.autoAdvanceMs));
     }
@@ -135,6 +141,7 @@ export default function BeautyScreen({ navigation }: Props) {
   return (
     <GradientBackground>
       <ScrollView
+        ref={scrollRef}
         bounces={false}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
@@ -173,6 +180,10 @@ export default function BeautyScreen({ navigation }: Props) {
           {selected !== null && <SparkleMessage text={config.beauty.message} screenWidth={width} />}
         </View>
 
+        <View style={[styles.giftArea, { height: giftSize }]}>
+          {selected !== null && <GiftBox size={giftSize} delayMs={extraConfig.gift.delayMs} />}
+        </View>
+
         <View style={styles.continueArea}>
           {showContinue && (
             <Animated.View entering={FadeIn.duration(500)}>
@@ -196,7 +207,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.title, color: colors.text, textAlign: 'center' },
   hint: { fontFamily: fonts.body, fontSize: 26, color: colors.textSoft, marginTop: 6, marginBottom: 22 },
   row: { flexDirection: 'row', gap: 16, alignItems: 'center', justifyContent: 'center' },
-  messageArea: { minHeight: 110, marginTop: 34, alignItems: 'center', justifyContent: 'center' },
+  messageArea: { minHeight: 100, marginTop: 28, alignItems: 'center', justifyContent: 'center' },
   messageWrap: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   pill: {
     paddingHorizontal: 24,
@@ -212,5 +223,6 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   message: { fontFamily: fonts.title, color: colors.text, textAlign: 'center' },
-  continueArea: { minHeight: 80, marginTop: 14, alignItems: 'center', justifyContent: 'center' },
+  giftArea: { marginTop: 8, alignItems: 'center', justifyContent: 'center' },
+  continueArea: { minHeight: 76, marginTop: 10, alignItems: 'center', justifyContent: 'center' },
 });

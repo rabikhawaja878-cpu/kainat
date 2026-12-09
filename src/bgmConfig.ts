@@ -6,7 +6,7 @@ export const bgmConfig = {
   enabled: true,
 
   // volume from 0 (silent) to 1 (full). Low = 0.1 to 0.25
-  volume: 0.18,
+  volume: 0.30,
 
   // fade times in milliseconds
   fadeInMs: 2500,

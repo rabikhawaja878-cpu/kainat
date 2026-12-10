@@ -1,10 +1,10 @@
-name: Build APK Only
+name: Build APK and Publish Public Release
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -77,3 +77,19 @@ jobs:
           path: Kainat-${{ github.run_number }}.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish APK as a public GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Kainat v1.0.${{ github.run_number }}
+          body: |
+            Kainat Android APK.
+
+            This release was published automatically after a successful GitHub Actions build.
+            Download the APK below and install it on your Android phone.
+          files: Kainat-${{ github.run_number }}.apk
+          draft: false
+          prerelease: false
+          make_latest: true

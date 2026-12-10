@@ -17,6 +17,7 @@ import type { RootStackParamList } from './src/types';
 import { syncBgmForRoute } from './src/lib/bgm';
 import WelcomeScreen from './src/screens/WelcomeScreen';
 import BeautyScreen from './src/screens/BeautyScreen';
+import BeautyMessageScreen from './src/screens/BeautyMessageScreen';
 import AngryScreen from './src/screens/AngryScreen';
 import DoYouLoveMeScreen from './src/screens/DoYouLoveMeScreen';
 import RoseIntroScreen from './src/screens/RoseIntroScreen';
@@ -83,6 +84,7 @@ export default function App() {
           >
             <Stack.Screen name="Welcome" component={WelcomeScreen} />
             <Stack.Screen name="Beauty" component={BeautyScreen} />
+            <Stack.Screen name="BeautyMessage" component={BeautyMessageScreen} />
             <Stack.Screen name="Angry" component={AngryScreen} />
             <Stack.Screen name="DoYouLove" component={DoYouLoveMeScreen} />
             <Stack.Screen name="RoseIntro" component={RoseIntroScreen} />

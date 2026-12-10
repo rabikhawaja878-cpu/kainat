@@ -1,27 +1,33 @@
 // Settings for the newer parts of the app. Change texts, sizes and times here.
 
 export const extraConfig = {
-  // Screen "Are you angry with me?" (between "Who is the most beautiful?" and "Do you love me?")
+  // Separate screen after she taps a photo on "Who is the most beautiful?"
+  // (your GIF from assets/gift + the message)
+  beautyMessage: {
+    text: 'No, you are the most beautiful 🤭',
+    openAfterPickMs: 1800, // time between her tap and this screen (the shake and hearts play first)
+    continueLabel: 'Continue →',
+    continueDelayMs: 1200, // when the Continue button appears
+    autoAdvanceMs: 5000, // goes on by itself after this time (0 = only the button continues)
+    gifWidthPercent: 60, // GIF size = min(screenWidth * gifWidthPercent / 100, gifMaxSize)
+    gifMaxSize: 260,
+    gifDelayMs: 200,
+  },
+
+  // Screen "Are you angry with me?"
+  // "Yes" runs away when touched. Pressing "No" continues.
   angry: {
     title: 'Are you angry with me?',
     yes: 'Yes',
     no: 'No',
-    cartoonText: 'NO!',
     teasingCaptions: [
-      'Only YES is allowed here 😛',
-      'The No button ran away 💨',
-      'Too slow! 😜',
-      'Nice try, but no 😏',
-      'You are not really angry, are you? 🥺',
+      'Hmm, are you sure? 🤨',
+      'The Yes button is shy 🙈',
+      'Catch me if you can! 💨',
+      'You cannot catch me 😜',
+      'Maybe try the other one? 😌',
     ],
-    afterYesMs: 900, // wait after Yes, then go to "Do you love me?"
-  },
-
-  // Gift on the "Who is the most beautiful?" screen (appears with the message)
-  gift: {
-    widthPercent: 30, // size = min(screenWidth * widthPercent / 100, maxSize)
-    maxSize: 120,
-    delayMs: 500, // delay after the message appears
+    afterNoMs: 900, // wait after pressing No, then go to "Do you love me?"
   },
 
   // "Thank you" GIF on top of "Do you love me?" after she presses Yes

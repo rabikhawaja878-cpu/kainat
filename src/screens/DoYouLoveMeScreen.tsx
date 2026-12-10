@@ -8,8 +8,8 @@ import type { RootStackParamList } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'DoYouLove'>;
 
-// "Do you love me?": same Yes/No game as "Are you angry with me?".
-// When she presses Yes, the "Thank you" GIF appears on top, then RoseIntro opens.
+// "Do you love me?": Yes and No start side by side in one line.
+// "No" runs away when touched. Pressing "Yes" shows the "Thank you" GIF, then RoseIntro opens.
 export default function DoYouLoveMeScreen({ navigation }: Props) {
   const q = config.loveQuestion;
   return (
@@ -17,11 +17,11 @@ export default function DoYouLoveMeScreen({ navigation }: Props) {
       title={q.title}
       yesLabel={q.yes}
       noLabel={q.no}
-      cartoonText={q.cartoonText}
+      dodger="no"
       captions={q.teasingCaptions}
-      afterYesMs={extraConfig.thankYou.durationMs}
-      onYes={() => navigation.replace('RoseIntro')}
-      yesOverlay={<ThankYouOverlay />}
+      afterMs={extraConfig.thankYou.durationMs}
+      onContinue={() => navigation.replace('RoseIntro')}
+      overlay={<ThankYouOverlay />}
     />
   );
 }

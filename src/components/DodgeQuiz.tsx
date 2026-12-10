@@ -14,18 +14,20 @@ import Animated, {
 import * as Haptics from 'expo-haptics';
 import GradientBackground from './GradientBackground';
 import HeartBurst from './HeartBurst';
-import CartoonNoFace, { CARTOON_H, CARTOON_W } from './CartoonNoFace';
 import { initNoSound, playNoSound, unloadNoSound } from '../lib/sound';
 import { colors, fonts, shadows } from '../theme';
 
-// A question with "Yes" and "No".
-// First they sit side by side. "No" can never be clicked: the moment a finger touches it,
-// it jumps to a new place. Only "Yes" works. Used by "Are you angry with me?" and "Do you love me?".
+// A question with "Yes" and "No" side by side in ONE line (Yes left, No right).
+// One of them (the "dodger") can never be clicked: the moment a finger touches it,
+// it jumps to a new place. The other button is a normal button: pressing it continues.
+//   dodger = 'no'  -> "Do you love me?"       (No runs away, Yes continues)
+//   dodger = 'yes' -> "Are you angry with me?" (Yes runs away, No continues)
 
 type Rect = { x: number; y: number; w: number; h: number };
 
 const BTN_H = 60;
 const MARGIN = 24;
+const GAP = 16;
 const SPRING = { damping: 12, stiffness: 140 };
 
 function overlaps(a: Rect, b: Rect) {
@@ -36,51 +38,55 @@ type Props = {
   title: string;
   yesLabel: string;
   noLabel: string;
-  cartoonText: string;
-  captions: string[];
-  afterYesMs: number; // wait after Yes before onYes is called
-  onYes: () => void;
-  yesOverlay?: React.ReactNode; // shown on top of everything after Yes (for example the thank-you GIF)
+  dodger: 'yes' | 'no'; // which button runs away
+  captions: string[]; // teasing lines, one per dodge
+  afterMs: number; // wait after the normal button is pressed before onContinue is called
+  onContinue: () => void;
+  overlay?: React.ReactNode; // shown on top of everything after the normal button is pressed
 };
 
 export default function DodgeQuiz({
   title,
   yesLabel,
   noLabel,
-  cartoonText,
+  dodger,
   captions,
-  afterYesMs,
-  onYes,
-  yesOverlay,
+  afterMs,
+  onContinue,
+  overlay,
 }: Props) {
   const { width: winW } = useWindowDimensions();
 
   const [area, setArea] = useState({ w: 0, h: 0 });
   const [block, setBlock] = useState<Rect | null>(null);
-  const [ready, setReady] = useState(false);
+  const [homeReady, setHomeReady] = useState(false);
   const [dodges, setDodges] = useState(0);
-  const [cartoon, setCartoon] = useState({ x: 0, y: 0, n: 0 });
   const [burst, setBurst] = useState(0);
-  const [yesDone, setYesDone] = useState(false);
+  const [done, setDone] = useState(false);
 
-  const noX = useSharedValue(0);
-  const noY = useSharedValue(0);
+  const dodgeX = useSharedValue(0);
+  const dodgeY = useSharedValue(0);
   const shakeX = useSharedValue(0);
-  const yesScale = useSharedValue(1);
-  const yesScaleRef = useRef(1);
-  const inited = useRef(false);
-  const yesPressed = useRef(false);
+  const staticScale = useSharedValue(1);
+  const staticScaleRef = useRef(1);
+  const moved = useRef(false); // true after the first dodge
+  const pressed = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onYesRef = useRef(onYes);
-  onYesRef.current = onYes;
+  const onContinueRef = useRef(onContinue);
+  onContinueRef.current = onContinue;
 
-  // layout numbers (all relative to the play area, which already respects the safe area)
-  const btnW = area.w ? Math.min(130, (area.w - 2 * MARGIN - 16) / 2) : 130;
-  const yesX = area.w / 2 - 8 - btnW;
-  const rowY = Math.max((block ? block.y + block.h : 0) + 70, area.h * 0.5 - BTN_H / 2);
-  const yesCx = yesX + btnW / 2;
-  const yesCy = rowY + BTN_H / 2;
-  const maxScale = Math.max(1, Math.min(1.5, (2 * (yesCx - 12)) / btnW));
+  // ---- layout numbers (relative to the play area, which already respects the safe area) ----
+  const dodgerIsYes = dodger === 'yes';
+  const measured = area.w > 0 && area.h > 0 && block !== null;
+  const btnW = area.w ? Math.min(130, (area.w - 2 * MARGIN - GAP) / 2) : 130;
+  const leftX = (area.w - (2 * btnW + GAP)) / 2;
+  const rightX = leftX + btnW + GAP;
+  const homeX = dodgerIsYes ? leftX : rightX; // where the dodger starts (in line with the other button)
+  const staticX = dodgerIsYes ? rightX : leftX;
+  const rowTop = Math.max((block ? block.y + block.h : 0) + 48, area.h * 0.5 - BTN_H / 2);
+  const staticCx = staticX + btnW / 2;
+  const staticCy = rowTop + BTN_H / 2;
+  const maxScale = Math.max(1, Math.min(1.5, (2 * (Math.min(staticCx, area.w - staticCx) - 12)) / btnW));
 
   useEffect(() => {
     initNoSound();
@@ -90,13 +96,13 @@ export default function DodgeQuiz({
     };
   }, []);
 
+  // Until the first touch, the dodger always sits exactly in line with the other button.
   useEffect(() => {
-    if (inited.current || area.w === 0 || !block) return;
-    inited.current = true;
-    noX.value = area.w / 2 + 8;
-    noY.value = rowY;
-    setReady(true);
-  }, [area, block]);
+    if (!measured || moved.current) return;
+    dodgeX.value = homeX;
+    dodgeY.value = rowTop;
+    if (!homeReady) setHomeReady(true);
+  }, [measured, homeX, rowTop]);
 
   const pickPosition = (prev: { x: number; y: number }, nextScale: number) => {
     const minX = MARGIN;
@@ -104,9 +110,9 @@ export default function DodgeQuiz({
     const minY = MARGIN;
     const maxY = Math.max(minY, area.h - MARGIN - BTN_H);
     const pad = 14;
-    const yesRect: Rect = {
-      x: yesCx - (btnW * nextScale) / 2 - pad,
-      y: yesCy - (BTN_H * nextScale) / 2 - pad,
+    const staticRect: Rect = {
+      x: staticCx - (btnW * nextScale) / 2 - pad,
+      y: staticCy - (BTN_H * nextScale) / 2 - pad,
       w: btnW * nextScale + pad * 2,
       h: BTN_H * nextScale + pad * 2,
     };
@@ -123,7 +129,7 @@ export default function DodgeQuiz({
       const r: Rect = { x, y, w: btnW, h: BTN_H };
       const dist = Math.hypot(x - prev.x, y - prev.y);
       let cost = -dist * 0.1 + Math.random() * 8;
-      if (overlaps(r, yesRect)) cost += 1e6;
+      if (overlaps(r, staticRect)) cost += 1e6;
       if (blockRect && overlaps(r, blockRect)) cost += 1e6;
       if (dist < minDist) cost += (minDist - dist) * 100;
       if (cost < bestCost) {
@@ -134,25 +140,24 @@ export default function DodgeQuiz({
     return best;
   };
 
-  // "No" is never pressed: it reacts the moment a finger touches it (before it lifts)
-  const handleNoTouch = () => {
-    const cur = { x: noX.value, y: noY.value };
-    const nextScale = Math.min(maxScale, yesScaleRef.current * 1.08);
+  // The dodger is never pressed: it reacts the moment a finger touches it (before it lifts)
+  const handleDodgeTouch = () => {
+    if (pressed.current) return; // the other button was already pressed
+    moved.current = true;
+
+    const cur = { x: dodgeX.value, y: dodgeY.value };
+    const nextScale = Math.min(maxScale, staticScaleRef.current * 1.08);
     const next = pickPosition(cur, nextScale);
 
-    yesScaleRef.current = nextScale;
-    yesScale.value = withSpring(nextScale, { damping: 10, stiffness: 160 });
+    staticScaleRef.current = nextScale;
+    staticScale.value = withSpring(nextScale, { damping: 10, stiffness: 160 });
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     playNoSound();
-
-    const cx = Math.min(Math.max(cur.x + btnW / 2 - CARTOON_W / 2, 8), Math.max(8, area.w - CARTOON_W - 8));
-    const cy = Math.min(Math.max(cur.y + BTN_H / 2 - CARTOON_H / 2, 8), Math.max(8, area.h - CARTOON_H - 8));
-    setCartoon((c) => ({ x: cx, y: cy, n: c.n + 1 }));
     setDodges((d) => d + 1);
 
-    cancelAnimation(noX);
-    cancelAnimation(noY);
+    cancelAnimation(dodgeX);
+    cancelAnimation(dodgeY);
     cancelAnimation(shakeX);
     shakeX.value = 0;
     shakeX.value = withRepeat(
@@ -160,26 +165,39 @@ export default function DodgeQuiz({
       3,
       false
     );
-    noX.value = withDelay(220, withSpring(next.x, SPRING));
-    noY.value = withDelay(220, withSpring(next.y, SPRING));
+    dodgeX.value = withDelay(220, withSpring(next.x, SPRING));
+    dodgeY.value = withDelay(220, withSpring(next.y, SPRING));
   };
 
-  const onYesPress = () => {
-    if (yesPressed.current) return;
-    yesPressed.current = true;
+  // The normal button: a real click, then onContinue
+  const onStaticPress = () => {
+    if (pressed.current) return;
+    pressed.current = true;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setBurst((n) => n + 1);
-    setYesDone(true);
-    timer.current = setTimeout(() => onYesRef.current(), afterYesMs);
+    setDone(true);
+    timer.current = setTimeout(() => onContinueRef.current(), afterMs);
   };
 
-  const yesStyle = useAnimatedStyle(() => ({ transform: [{ scale: yesScale.value }] }));
-  const noStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: noX.value + shakeX.value }, { translateY: noY.value }],
+  const staticStyle = useAnimatedStyle(() => ({ transform: [{ scale: staticScale.value }] }));
+  const dodgeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: dodgeX.value + shakeX.value }, { translateY: dodgeY.value }],
   }));
 
   const caption = dodges > 0 && captions.length ? captions[(dodges - 1) % captions.length] : '';
   const titleSize = Math.min(54, winW * 0.125);
+
+  const staticLabel = dodgerIsYes ? noLabel : yesLabel;
+  const dodgerLabel = dodgerIsYes ? yesLabel : noLabel;
+
+  const staticBtn = (
+    <Animated.View style={[{ width: btnW, height: BTN_H }, staticStyle]}>
+      <Pressable onPress={onStaticPress} style={[styles.btn, dodgerIsYes ? styles.no : styles.yes]}>
+        <Text style={dodgerIsYes ? styles.noText : styles.yesText}>{staticLabel}</Text>
+      </Pressable>
+    </Animated.View>
+  );
+  const slot = <View style={{ width: btnW, height: BTN_H }} />;
 
   return (
     <View style={styles.root}>
@@ -203,33 +221,32 @@ export default function DodgeQuiz({
             </View>
           </View>
 
-          {ready && (
+          {measured && (
             <>
-              <Animated.View
-                style={[styles.abs, { left: yesX, top: rowY, width: btnW, height: BTN_H }, yesStyle]}
-              >
-                <Pressable onPress={onYesPress} style={[styles.btn, styles.yes]}>
-                  <Text style={styles.yesText}>{yesLabel}</Text>
-                </Pressable>
-              </Animated.View>
+              {/* Yes (left) and No (right) in one line */}
+              <View style={[styles.row, { top: rowTop }]}>
+                {dodgerIsYes ? slot : staticBtn}
+                {dodgerIsYes ? staticBtn : slot}
+              </View>
 
-              <Animated.View
-                onTouchStart={handleNoTouch}
-                style={[styles.abs, { left: 0, top: 0, width: btnW, height: BTN_H }, noStyle]}
-              >
-                <View style={[styles.btn, styles.no]}>
-                  <Text style={styles.noText}>{noLabel}</Text>
-                </View>
-              </Animated.View>
+              {homeReady && (
+                <Animated.View
+                  onTouchStart={handleDodgeTouch}
+                  style={[styles.abs, { left: 0, top: 0, width: btnW, height: BTN_H }, dodgeStyle]}
+                >
+                  <View style={[styles.btn, dodgerIsYes ? styles.yes : styles.no]}>
+                    <Text style={dodgerIsYes ? styles.yesText : styles.noText}>{dodgerLabel}</Text>
+                  </View>
+                </Animated.View>
+              )}
             </>
           )}
 
-          <HeartBurst trigger={burst} count={14} x={yesCx} y={yesCy} />
-          <CartoonNoFace x={cartoon.x} y={cartoon.y} trigger={cartoon.n} text={cartoonText} />
+          <HeartBurst trigger={burst} count={14} x={staticCx} y={staticCy} />
         </View>
       </GradientBackground>
 
-      {yesDone && yesOverlay ? yesOverlay : null}
+      {done && overlay ? overlay : null}
     </View>
   );
 }
@@ -241,6 +258,16 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.title, color: colors.text, textAlign: 'center' },
   captionBox: { minHeight: 72, marginTop: 8, alignItems: 'center', justifyContent: 'center' },
   caption: { fontFamily: fonts.body, fontSize: 26, color: colors.textSoft, textAlign: 'center' },
+  row: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: BTN_H,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: GAP,
+  },
   abs: { position: 'absolute' },
   btn: {
     flex: 1,

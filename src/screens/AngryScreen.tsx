@@ -6,7 +6,8 @@ import type { RootStackParamList } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Angry'>;
 
-// "Are you angry with me?": Yes and No sit side by side, but "No" jumps away when touched.
+// "Are you angry with me?": Yes and No start side by side in one line.
+// "Yes" runs away when touched. Pressing "No" continues to "Do you love me?".
 export default function AngryScreen({ navigation }: Props) {
   const cfg = extraConfig.angry;
   return (
@@ -14,10 +15,10 @@ export default function AngryScreen({ navigation }: Props) {
       title={cfg.title}
       yesLabel={cfg.yes}
       noLabel={cfg.no}
-      cartoonText={cfg.cartoonText}
+      dodger="yes"
       captions={cfg.teasingCaptions}
-      afterYesMs={cfg.afterYesMs}
-      onYes={() => navigation.replace('DoYouLove')}
+      afterMs={cfg.afterNoMs}
+      onContinue={() => navigation.replace('DoYouLove')}
     />
   );
 }

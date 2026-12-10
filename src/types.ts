@@ -5,6 +5,7 @@ export type GalleryPhoto = { id: string; source: ImageSourcePropType; caption: s
 export type RootStackParamList = {
   Welcome: undefined;
   Beauty: undefined;
+  BeautyMessage: undefined;
   Angry: undefined;
   DoYouLove: undefined;
   RoseIntro: undefined;

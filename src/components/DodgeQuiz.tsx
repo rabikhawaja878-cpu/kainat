@@ -2,14 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   FadeIn,
-  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
-  withRepeat,
-  withSequence,
   withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import GradientBackground from './GradientBackground';
@@ -19,16 +14,21 @@ import { colors, fonts, shadows } from '../theme';
 
 // A question with "Yes" and "No" side by side in ONE line (Yes left, No right).
 // One of them (the "dodger") can never be clicked: the moment a finger touches it,
-// it jumps to a new place. The other button is a normal button: pressing it continues.
-//   dodger = 'no'  -> "Do you love me?"       (No runs away, Yes continues)
+// it jumps straight to a new place (no shake, no delay). The other button is a normal button:
+// pressing it continues.
+//   dodger = 'no'  -> "Do you love me?"        (No runs away, Yes continues)
 //   dodger = 'yes' -> "Are you angry with me?" (Yes runs away, No continues)
+//
+// The dodger is placed with plain left/top (its "home", in line with the other button).
+// The animation only moves it by an OFFSET from home, so it always starts in the right place.
 
 type Rect = { x: number; y: number; w: number; h: number };
 
 const BTN_H = 60;
 const MARGIN = 24;
 const GAP = 16;
-const SPRING = { damping: 12, stiffness: 140 };
+// fast jump: raise stiffness for an even faster move
+const JUMP = { damping: 18, stiffness: 300, mass: 0.6 };
 
 function overlaps(a: Rect, b: Rect) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -59,17 +59,15 @@ export default function DodgeQuiz({
 
   const [area, setArea] = useState({ w: 0, h: 0 });
   const [block, setBlock] = useState<Rect | null>(null);
-  const [homeReady, setHomeReady] = useState(false);
   const [dodges, setDodges] = useState(0);
   const [burst, setBurst] = useState(0);
   const [done, setDone] = useState(false);
 
-  const dodgeX = useSharedValue(0);
-  const dodgeY = useSharedValue(0);
-  const shakeX = useSharedValue(0);
+  const offX = useSharedValue(0); // dodger offset from its home
+  const offY = useSharedValue(0);
   const staticScale = useSharedValue(1);
   const staticScaleRef = useRef(1);
-  const moved = useRef(false); // true after the first dodge
+  const pos = useRef<{ x: number; y: number } | null>(null); // absolute position after a dodge (null = at home)
   const pressed = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onContinueRef = useRef(onContinue);
@@ -81,7 +79,7 @@ export default function DodgeQuiz({
   const btnW = area.w ? Math.min(130, (area.w - 2 * MARGIN - GAP) / 2) : 130;
   const leftX = (area.w - (2 * btnW + GAP)) / 2;
   const rightX = leftX + btnW + GAP;
-  const homeX = dodgerIsYes ? leftX : rightX; // where the dodger starts (in line with the other button)
+  const homeX = dodgerIsYes ? leftX : rightX; // the dodger starts exactly in line with the other button
   const staticX = dodgerIsYes ? rightX : leftX;
   const rowTop = Math.max((block ? block.y + block.h : 0) + 48, area.h * 0.5 - BTN_H / 2);
   const staticCx = staticX + btnW / 2;
@@ -96,13 +94,13 @@ export default function DodgeQuiz({
     };
   }, []);
 
-  // Until the first touch, the dodger always sits exactly in line with the other button.
+  // if the layout changes after a dodge, keep the dodger at the same absolute place
   useEffect(() => {
-    if (!measured || moved.current) return;
-    dodgeX.value = homeX;
-    dodgeY.value = rowTop;
-    if (!homeReady) setHomeReady(true);
-  }, [measured, homeX, rowTop]);
+    if (pos.current) {
+      offX.value = pos.current.x - homeX;
+      offY.value = pos.current.y - rowTop;
+    }
+  }, [homeX, rowTop]);
 
   const pickPosition = (prev: { x: number; y: number }, nextScale: number) => {
     const minX = MARGIN;
@@ -141,13 +139,14 @@ export default function DodgeQuiz({
   };
 
   // The dodger is never pressed: it reacts the moment a finger touches it (before it lifts)
+  // and jumps away at once.
   const handleDodgeTouch = () => {
-    if (pressed.current) return; // the other button was already pressed
-    moved.current = true;
+    if (pressed.current || !measured) return; // the other button was already pressed
 
-    const cur = { x: dodgeX.value, y: dodgeY.value };
+    const cur = pos.current ?? { x: homeX, y: rowTop };
     const nextScale = Math.min(maxScale, staticScaleRef.current * 1.08);
     const next = pickPosition(cur, nextScale);
+    pos.current = next;
 
     staticScaleRef.current = nextScale;
     staticScale.value = withSpring(nextScale, { damping: 10, stiffness: 160 });
@@ -156,17 +155,9 @@ export default function DodgeQuiz({
     playNoSound();
     setDodges((d) => d + 1);
 
-    cancelAnimation(dodgeX);
-    cancelAnimation(dodgeY);
-    cancelAnimation(shakeX);
-    shakeX.value = 0;
-    shakeX.value = withRepeat(
-      withSequence(withTiming(8, { duration: 18 }), withTiming(-8, { duration: 37 }), withTiming(0, { duration: 18 })),
-      3,
-      false
-    );
-    dodgeX.value = withDelay(220, withSpring(next.x, SPRING));
-    dodgeY.value = withDelay(220, withSpring(next.y, SPRING));
+    // jump right away (a new jump replaces a running one)
+    offX.value = withSpring(next.x - homeX, JUMP);
+    offY.value = withSpring(next.y - rowTop, JUMP);
   };
 
   // The normal button: a real click, then onContinue
@@ -181,7 +172,7 @@ export default function DodgeQuiz({
 
   const staticStyle = useAnimatedStyle(() => ({ transform: [{ scale: staticScale.value }] }));
   const dodgeStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: dodgeX.value + shakeX.value }, { translateY: dodgeY.value }],
+    transform: [{ translateX: offX.value }, { translateY: offY.value }],
   }));
 
   const caption = dodges > 0 && captions.length ? captions[(dodges - 1) % captions.length] : '';
@@ -229,16 +220,15 @@ export default function DodgeQuiz({
                 {dodgerIsYes ? staticBtn : slot}
               </View>
 
-              {homeReady && (
-                <Animated.View
-                  onTouchStart={handleDodgeTouch}
-                  style={[styles.abs, { left: 0, top: 0, width: btnW, height: BTN_H }, dodgeStyle]}
-                >
-                  <View style={[styles.btn, dodgerIsYes ? styles.yes : styles.no]}>
-                    <Text style={dodgerIsYes ? styles.yesText : styles.noText}>{dodgerLabel}</Text>
-                  </View>
-                </Animated.View>
-              )}
+              {/* the dodger: plain left/top = its home in the line, animation = offset only */}
+              <Animated.View
+                onTouchStart={handleDodgeTouch}
+                style={[styles.abs, { left: homeX, top: rowTop, width: btnW, height: BTN_H }, dodgeStyle]}
+              >
+                <View style={[styles.btn, dodgerIsYes ? styles.yes : styles.no]}>
+                  <Text style={dodgerIsYes ? styles.yesText : styles.noText}>{dodgerLabel}</Text>
+                </View>
+              </Animated.View>
             </>
           )}
 
@@ -255,7 +245,12 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   area: { flex: 1 },
   block: { width: '100%', alignItems: 'center', paddingTop: 32, paddingHorizontal: 24 },
-  title: { fontFamily: fonts.title, color: colors.text, textAlign: 'center' },
+  title: {
+    fontFamily: fonts.title,
+    color: colors.text,
+    textAlign: 'center',
+    paddingHorizontal: 14, // keeps the end of the "?" from being cut off
+  },
   captionBox: { minHeight: 72, marginTop: 8, alignItems: 'center', justifyContent: 'center' },
   caption: { fontFamily: fonts.body, fontSize: 26, color: colors.textSoft, textAlign: 'center' },
   row: {
@@ -278,6 +273,19 @@ const styles = StyleSheet.create({
   },
   yes: { backgroundColor: colors.rose },
   no: { backgroundColor: 'rgba(255,255,255,0.9)', borderWidth: 2, borderColor: colors.roseLight },
-  yesText: { fontFamily: fonts.bodyBold, fontSize: 30, color: '#FFFFFF', includeFontPadding: false },
-  noText: { fontFamily: fonts.bodyBold, fontSize: 30, color: colors.text, includeFontPadding: false },
+  // paddingHorizontal keeps the last letter ("s" of Yes, "o" of No) from being cut off
+  yesText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 30,
+    color: '#FFFFFF',
+    includeFontPadding: false,
+    paddingHorizontal: 10,
+  },
+  noText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 30,
+    color: colors.text,
+    includeFontPadding: false,
+    paddingHorizontal: 10,
+  },
 });

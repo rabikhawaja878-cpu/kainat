@@ -1,10 +1,10 @@
-name: Build APK and Publish Public Release
+name: Build Debug APK Only
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -48,7 +48,7 @@ jobs:
       - name: Show icon folder
         run: ls -la assets/icon || true
 
-      - name: Bump versionCode
+      - name: Set Android versionCode
         run: |
           node -e "const fs=require('fs');const f='app.json';const j=JSON.parse(fs.readFileSync(f,'utf8'));j.expo.android=j.expo.android||{};j.expo.android.versionCode=${{ github.run_number }};fs.writeFileSync(f,JSON.stringify(j,null,2));console.log('versionCode =',j.expo.android.versionCode);"
 
@@ -61,35 +61,19 @@ jobs:
       - name: Give Gradle more memory
         run: echo "org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m" >> android/gradle.properties
 
-      - name: Build release APK
+      - name: Build debug APK only
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --build-cache -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          ./gradlew assembleDebug --build-cache -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
 
-      - name: Rename APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk "Kainat.apk"
+      - name: Rename debug APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "Kainat-debug.apk"
 
-      - name: Upload APK artifact
+      - name: Upload debug APK artifact only
         uses: actions/upload-artifact@v4
         with:
-          name: Kainat-APK
-          path: Kainat.apk
+          name: Kainat-Debug-APK
+          path: Kainat-debug.apk
           if-no-files-found: error
           retention-days: 14
-
-      - name: Publish APK as a public GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.0.${{ github.run_number }}
-          target_commitish: ${{ github.sha }}
-          name: Kainat v1.0.${{ github.run_number }}
-          body: |
-            Kainat Android APK.
-
-            This release was published automatically after a successful GitHub Actions build.
-            Download the APK below and install it on your Android phone.
-          files: Kainat.apk
-          draft: false
-          prerelease: false
-          make_latest: true

@@ -58,6 +58,21 @@ jobs:
           EXPO_NO_TELEMETRY: "1"
         run: npx expo prebuild --platform android --clean --no-install
 
+      - name: Bundle JavaScript in debug APK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          marker = "react {"
+          if marker not in s:
+              raise SystemExit("Could not find React Native 'react {' configuration in android/app/build.gradle")
+          if "debuggableVariants = []" not in s:
+              s = s.replace(marker, marker + "\\n    // Include the JS bundle so this debug APK runs without Metro.\\n    debuggableVariants = []", 1)
+          p.write_text(s)
+          print("Configured React Native to bundle JS for debug APK.")
+          PY
+
       - name: Give Gradle more memory
         run: echo "org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m" >> android/gradle.properties
 

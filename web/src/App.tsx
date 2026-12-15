@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 
 type Screen =
   | 'welcome' | 'beauty' | 'beautyMessage' | 'angry' | 'love'
@@ -91,7 +92,7 @@ function App() {
     setDodges(d => d + 1);
   };
 
-  const Button = ({ children, onClick, ghost = false }: { children: React.ReactNode; onClick: () => void; ghost?: boolean }) =>
+  const Button = ({ children, onClick, ghost = false }: { children: ReactNode; onClick: () => void; ghost?: boolean }) =>
     <button className={ghost ? 'button ghost' : 'button'} onClick={() => { startMusic(); onClick(); }}>{children}</button>;
 
   return (

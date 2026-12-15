@@ -27,3 +27,15 @@ The app works even when all folders are empty.
 ## Local run
 npm install --legacy-peer-deps
 npx expo start
+
+
+## Kainat web app
+
+A separate browser version lives in `web/`. It uses the existing `assets/` media folder and does not require the Expo app to run.
+
+- Web source: `web/src/`
+- Local development: `cd web && npm install && npm run dev`
+- Production build: `cd web && npm run build`
+- Deployment: `.github/workflows/deploy-web.yml` deploys the site to GitHub Pages when `web/**` or `assets/**` changes on `main`.
+
+The web version is designed for anyone who has the website link. Its passkey is a playful front-end gate, not secure authentication: files stored in this public repository (including photos, audio and video) can be accessed directly by anyone.
